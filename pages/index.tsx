@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import Head from 'next/head'
+import { renderSeoMarkup } from '../templates/seoMarkup'
+import { getImageSize, ImageSize } from '../templates/imageSize'
 import {array} from "prop-types";
 
 interface MediaFile {
@@ -103,6 +105,7 @@ interface CasinoData {
   secondary_background?: string
   button_background?: string
   button_text?: string
+  button_text_color?: string
   text_color?: string
   color_highlight_text?: string
   color_main_btn_text?: string
@@ -112,7 +115,9 @@ interface CasinoData {
   
   // Repeatable components
   Slots?: Slot[]
+  slots?: Slot[]
   Bonuses?: Bonus[]
+  bonuses?: Bonus[]
   header_menu?: MenuItem[]
   footer_menu?: MenuItem[]
   footer_images?: FooterImage[]
@@ -233,7 +238,7 @@ const styles = `
 
   .btn-primary {
     background: var(--button-bg);
-    color: var(--primary-foreground);
+    color: var(--button-text-color);
   }
 
   .btn-primary:hover {
@@ -442,14 +447,23 @@ const styles = `
   }
   
  .slot-background {
-    background: #00000070;
+    width: 100%;
+    height: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     padding: 1rem;
     gap: 1rem;
-    border-radius: 1rem;
+    text-align: center;
+}
+
+  .slot-play-btn {
+    background: transparent;
+    box-shadow: none;
+    font-size: 2.5rem;
+    line-height: 1;
+    padding: 0;
 }
 
   .section-title {
@@ -514,6 +528,7 @@ const styles = `
   }
 
   .slot-image {
+    display: block;
     width: 100%;
     aspect-ratio: 1;
     object-fit: cover;
@@ -522,7 +537,7 @@ const styles = `
   .slot-overlay {
     position: absolute;
     inset: 0;
-    background: hsla(var(--background), 0.8);
+    background: rgba(0, 0, 0, 0.7);
     opacity: 0;
     transition: opacity 0.3s;
     display: flex;
@@ -537,7 +552,7 @@ const styles = `
   }
 
   .slot-name {
-    color: var(--primary);
+    color: #fff;
     font-weight: 700;
     font-size: 1.125rem;
   }
@@ -1195,7 +1210,13 @@ const styles = `
     }
   }
 `;
-export default function TupchiyTemplate() {
+export async function getStaticProps() {
+  const data = require('../data.json')
+  const logoSize = await getImageSize(data.logo, data)
+  return { props: { logoSize } }
+}
+
+export default function TupchiyTemplate({ logoSize = null }: { logoSize?: ImageSize | null }) {
   const data: CasinoData = require('../data.json')
   const htmlHeadContent = data.html_head || data.htmlHead || '';
   const extractMetaDescription = (html: string): string => {
@@ -1276,6 +1297,7 @@ export default function TupchiyTemplate() {
   const buttonBackground = data.button_background || '#f59e0b' // default amber
   const ctaBackground = data.cta_background || buttonBackground
   const buttonText = data.button_text || '#1a202c' // default dark
+  const buttonTextColor = data.button_text_color || data.button_text || '#1a202c'
   const textColor = data.text_color || '#f7fafc' // default light
   const colorHighlightText = data.color_highlight_text || '#f59e0b'
   const colorMainBtnText = data.color_main_btn_text || 'fff'
@@ -1304,7 +1326,8 @@ export default function TupchiyTemplate() {
   const siteName = data.site_name || data.name || 'LuckySpin'
   const heroTitle = data.hero_title || 'Get 200% Bonus'
   const heroSubtitle = data.hero_subtitle || 'Up to €1,000 + 100 Free Spins'
-  const heroBadge = data.hero_badge || '🎰 Welcome Bonus'
+  const dataHeroBadge = Object.prototype.hasOwnProperty.call(data, 'heroBadge') ? data.heroBadge : data.hero_badge
+  const heroBadge = typeof dataHeroBadge === 'string' ? dataHeroBadge.trim() : ''
   const ctaText = data.cta_text || 'Play Now'
   const popupText = data.popup_text || '🎁 Welcome Bonus: 100% up to $500 + 200 Free Spins!'
   // New variable
@@ -1342,14 +1365,20 @@ export default function TupchiyTemplate() {
       --button-bg: ${buttonBackground};
       --cta-bg: ${ctaBackground};
       --button-text: ${buttonText};
+      --button-text-color: ${buttonTextColor};
       --color-main-btn: ${colorMainBtnText};
     }
   `;
 
   // Mock slots data if not provided
-  const slots = data.Slots && data.Slots.length > 0 ? data.Slots : []
+  const slots = Array.isArray(data.Slots) && data.Slots.length > 0
+      ? data.Slots
+      : Array.isArray(data.slots) ? data.slots : []
 
-  const bonuses = data.Bonuses && data.Bonuses.length > 0 ? data.Bonuses : []
+  const dataBonusFallbacks = Array.isArray(data.bonuses) ? data.bonuses : []
+  const bonuses = Array.isArray(data.Bonuses) && data.Bonuses.length > 0
+      ? data.Bonuses
+      : dataBonusFallbacks
 
   useEffect(() => {
     const handleScroll = () => {
@@ -1402,6 +1431,12 @@ export default function TupchiyTemplate() {
     if (Array.isArray(media)) return getMediaAlt(media[0], fallback)
     return media.alt || media.alternativeText || media.name || fallback
   }
+
+  const getSlotDisplayName = (slot: Slot, fallbackIndex: number) => {
+    const rawName = slot.logo_alt || slot.Name || slot.name || `Slot ${fallbackIndex + 1}`
+    const trimmedName = rawName.trim()
+    return trimmedName ? `${trimmedName.charAt(0).toUpperCase()}${trimmedName.slice(1)}` : `Slot ${fallbackIndex + 1}`
+  }
   const footerImages = (Array.isArray(data.footer_images) ? data.footer_images : data.footerImages || [])
       .map((item, index) => ({
         ...item,
@@ -1452,6 +1487,17 @@ export default function TupchiyTemplate() {
 
         {/* Вставка всіх тегів з html_head */}
         {htmlHeadContent && renderHeadTags(htmlHeadContent)}
+        {renderSeoMarkup({
+          data,
+          isHomepage: true,
+          title: pageSeoTitle || data.site_name || data.name,
+          description: metaDescription,
+          h1: heroTitle,
+          logoSize,
+          lang: data.language_code,
+          image: data.main_background_img || data.heroImage || data.hero_image,
+          htmlHead: htmlHeadContent,
+        })}
       </Head>
 
 
@@ -1573,7 +1619,7 @@ export default function TupchiyTemplate() {
           <div className="hero-overlay"></div>
           <div className="container">
             <div className="hero-content">
-              <span className="hero-badge">{heroBadge}</span>
+              {heroBadge && <span className="hero-badge">{heroBadge}</span>}
               <div className="hero-background">
                 <h1 className="hero-title">
                   <span className="hero-accent">{heroTitle}</span>
@@ -1618,11 +1664,13 @@ export default function TupchiyTemplate() {
 
                   <div className="slots-grid">
                     {slots.slice(slotStartIndex, slotStartIndex + visibleSlots).map((slot, index) => {
+                      const slotIndex = slotStartIndex + index
                       const logoUrl = getLogoUrl(slot)
+                      const slotName = getSlotDisplayName(slot, slotIndex)
                       return (
                           <div key={slot.id || index} className="slot-card">
                             {logoUrl ? (
-                                <img src={logoUrl} alt={slot.logo_alt || getMediaAlt(slot.logo, slot.Name || slot.name || `Slot ${index + 1}`)} className="slot-image" />
+                                <img src={logoUrl} alt={slot.logo_alt || getMediaAlt(slot.logo, slotName)} className="slot-image" />
                             ) : (
                                 <div className="slot-image" style={{ background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '3rem' }}>
                                   🎰
@@ -1630,9 +1678,9 @@ export default function TupchiyTemplate() {
                             )}
                             <div className="slot-overlay">
                               <div className="slot-background">
-                                <span className="slot-name">{slot.Name || `Slot ${index + 1}`}</span>
-                                <button className="btn btn-primary" onClick={() => slot.link && (window.location.href = slot.link)}>
-                                  Play
+                                <span className="slot-name">{slotName}</span>
+                                <button className="btn btn-primary slot-play-btn" aria-label="Play" onClick={() => slot.link && (window.location.href = slot.link)}>
+                                  ▶️
                                 </button>
                               </div>
                             </div>
@@ -1677,7 +1725,10 @@ export default function TupchiyTemplate() {
 
               <div className="bonuses-grid">
                 {bonuses.slice(bonusStartIndex, bonusStartIndex + visibleBonuses).map((bonus, index) => {
+                  const bonusIndex = bonusStartIndex + index
+                  const fallbackBonus = dataBonusFallbacks[bonusIndex]
                   const bonusLogo = getMediaUrl(bonus.logo)
+                  const bonusName = bonus.Name || bonus.name || fallbackBonus?.Name || fallbackBonus?.name || `Bonus ${bonusIndex + 1}`
 
                   return (
                       <div key={bonus.id || index} className="bonus-card">
@@ -1685,7 +1736,7 @@ export default function TupchiyTemplate() {
                           {bonusLogo ? (
                               <img
                                   src={bonusLogo}
-                                  alt={bonus.logo_alt || getMediaAlt(bonus.logo, bonus.Name || bonus.name || `Bonus ${index + 1}`)}
+                                  alt={bonus.logo_alt || getMediaAlt(bonus.logo, bonusName)}
 
                               />
                           ) : (
@@ -1696,7 +1747,7 @@ export default function TupchiyTemplate() {
                         </div>
 
                         <div className="bonus-content">
-                          <h3 className="bonus-name">{bonus.Name || `Bonus ${index + 1}`}</h3>
+                          <h3 className="bonus-name">{bonusName}</h3>
 
                           <button
                               className="btn btn-primary"

@@ -3,6 +3,7 @@ import Head from 'next/head'
 import { GetStaticPaths, GetStaticProps } from 'next'
 import fs from 'fs'
 import path from 'path'
+import { getImageSize } from '../templates/imageSize'
 
 import DefaultTemplate from '../templates/DefaultTemplate'
 import BlogTemplate from '../templates/BlogTemplate'
@@ -91,9 +92,10 @@ export const getStaticPaths: GetStaticPaths = async () => {
   const dataPath = path.join(process.cwd(), 'data.json')
   const data: SiteData = JSON.parse(fs.readFileSync(dataPath, 'utf8'))
   
-  const paths = data.pages?.map(page => ({
-    params: { slug: page.slug.replace(/^\/|\/$/g, '') }
-  })) || []
+  const paths = (data.pages || [])
+    .map(page => page.slug.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean))
+    .filter(parts => parts.length > 0)
+    .map(parts => ({ params: { slug: parts } }))
 
   return {
     paths,
@@ -105,8 +107,11 @@ export const getStaticProps: GetStaticProps = async ({ params }) => {
   const dataPath = path.join(process.cwd(), 'data.json')
   const data: SiteData = JSON.parse(fs.readFileSync(dataPath, 'utf8'))
   
-  const slugParam = (params?.slug as string || '').replace(/^\/|\/$/g, '')
-  const page = data.pages?.find(p => p.slug.replace(/^\/|\/$/g, '') === slugParam)
+  const rawSlug = params?.slug
+  const slugParam = Array.isArray(rawSlug)
+    ? rawSlug.join('/')
+    : String(rawSlug || '').replace(/^\/+|\/+$/g, '')
+  const page = data.pages?.find(p => p.slug.replace(/^\/+|\/+$/g, '') === slugParam)
 
   if (!page) {
     return {
@@ -120,7 +125,10 @@ export const getStaticProps: GetStaticProps = async ({ params }) => {
     )
   )
 
+  const logoSize = await getImageSize(data.logo, data)
+
   const site = {
+    logo_size: logoSize,
     name: data.name,
     url: data.url,
     site_name: data.site_name,
@@ -152,6 +160,7 @@ export const getStaticProps: GetStaticProps = async ({ params }) => {
     seo_description: data.seo_description,
     seoDescription: data.seoDescription,
     popup_text: data.popup_text,
+    popupText: data.popupText,
     faq_title: data.faq_title,
     faqTitle: data.faqTitle,
     faq: data.faq,
@@ -163,10 +172,12 @@ export const getStaticProps: GetStaticProps = async ({ params }) => {
     secondary_background: data.secondary_background,
     button_background: data.button_background,
     button_text: data.button_text,
+    button_text_color: data.button_text_color,
     text_color: data.text_color,
     color_highlight_text: data.color_highlight_text,
     color_main_btn_text: data.color_main_btn_text,
     Slots: data.Slots,
+    slots: data.slots,
     Bonuses: data.Bonuses,
     main_background_img: data.main_background_img,
     popup_logo: data.popup_logo,
